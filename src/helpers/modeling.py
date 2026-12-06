@@ -1,4 +1,5 @@
 import torch.nn as nn
+import torch
 from sklearn.metrics import precision_score, recall_score, f1_score, log_loss, confusion_matrix
 from torchmetrics.classification import BinaryCalibrationError
 import numpy as np
@@ -14,6 +15,95 @@ class BinaryMLP(nn.Module):
                                     nn.Linear(width, 1))
     def forward(self, x):
         return self.layers(x).squeeze(-1) # remove the last dimension when its size is 1
+
+
+class MLP(nn.Module):
+    """
+    SOURCE: Taken directly from lecture notebook 2
+
+    Multilayer perceptron (MLP) for regression.
+
+    Parameters
+    ----------
+    input_size : int
+        Number of input features.
+
+    hidden_sizes : list
+        Number of neurons in each hidden layer.
+        For example, [64, 32] creates two hidden layers.
+    """
+
+    def __init__(self, input_size, hidden_sizes):
+        super().__init__()
+
+        # Define the size of all layers
+        sizes = [input_size] + hidden_sizes + [1]
+
+        # Create a list of layers
+        layers = []
+
+        for i in range(len(sizes) - 2):
+            layers.append(nn.Linear(sizes[i], sizes[i + 1]))
+            layers.append(nn.ReLU())
+
+        # Output layer
+        layers.append(nn.Linear(sizes[-2], sizes[-1]))
+
+        # Combine all layers
+        self.network = nn.Sequential(*layers)
+
+    def forward(self, x):
+        return self.network(x)
+
+
+class ProbMLP(nn.Module):
+    """
+    SOURCE: Taken directly from lecture notebook 2
+
+    Probabilistic multilayer perceptron for regression.
+
+    The network predicts both the conditional mean and
+    input-dependent variance of a Gaussian distribution.
+
+    Parameters
+    ----------
+    input_size : int
+        Number of input features.
+
+    hidden_sizes : list
+        Number of neurons in each hidden layer.
+        For example, [64, 32] creates two hidden layers.
+    """
+
+    def __init__(self, input_size, hidden_sizes):
+        super().__init__()
+
+        # Define the size of all layers
+        sizes = [input_size] + hidden_sizes + [2]
+
+        # Create a list of layers
+        layers = []
+
+        for i in range(len(sizes) - 2):
+            layers.append(nn.Linear(sizes[i], sizes[i + 1]))
+            layers.append(nn.ReLU())
+
+        # Two outputs: mean and log-variance
+        layers.append(nn.Linear(sizes[-2], sizes[-1]))
+
+        # Combine all layers
+        self.network = nn.Sequential(*layers)
+
+    def forward(self, x):
+
+        out = self.network(x)
+
+        mean = out[:, 0:1]
+        log_var = out[:, 1:2]
+
+        var = torch.exp(log_var)
+
+        return mean, var
 
 
 # Taken and modified from course notebook 3 ---

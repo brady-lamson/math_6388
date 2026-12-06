@@ -4,141 +4,130 @@ import torch
 import torch.nn as nn
 import polars as pl
 from helpers.argparse import get_args
-from helpers.modeling import BinaryMLP, evaluate_binary_classifier
+from helpers.energy_helpers import preprocess_data, inverse_transform
 import os
-import numpy as np
-import json
 
 args = get_args()
 
 print("INGESTING AND PREPARING DATA ---")
-path = "project/data/energy"
-response = "EuiWN"
-dtype = pl.Float32
-df = pl.read_parquet(f"{path}/g_energy.parquet")
-splits = np.load(f"{path}/splits.npz")
 
-# Transform datasets for modeling ---
-X = (
-    df
-    .drop([response, "ID", "index", "BuildingName", "Years", "NumYears"])
-    .with_columns((pl.col("Year") - 2015).alias("Year")) # Change year to a year index
-)
-y = (
-    df
-    .select(response)
-    .with_columns(pl.col(response).log().alias(response))
-)
-
-if args.verbose:
-    df.glimpse()
-    y.glimpse()
-
-cat_column = "BuildingType"
-# Two sets of train, 1 test, 1 holdout ---
-X_train_full = X[splits["train_full"]]
-X_train_dedupe = X[splits["train_deduplicated"]]
-X_test = X[splits["test"]]
-X_holdout = X[splits["holdout"]]
-
-print("\nSTANDARDIZING NUMERIC COLUMNS AND HANDLING TORCH CONVERSION ---")
-numeric_columns = ["BuildingAge", "TotalBuildingFloorSpace"]
-
-means = X_train_full.select(numeric_columns).mean()
-stds = X_train_full.select(numeric_columns).std()
-if args.verbose:
-    print("MEANS: ", means)
-    print("STDS: ", stds)
-
-def standardize_df(df, means, stds, numeric_columns):
-    return df.with_columns(
-        [
-            ((pl.col(c) - means[c][0]) / stds[c][0]).alias(c)
-            for c in numeric_columns
-        ]
-    )
-
-X_train_full = (
-    standardize_df(X_train_full, means, stds, numeric_columns)
-    .to_dummies(columns=cat_column, drop_first=True)
-    .to_torch(return_type="tensor", dtype=dtype)
-)
-X_train_dedupe = (
-    standardize_df(X_train_dedupe, means, stds, numeric_columns)
-    .to_dummies(columns=cat_column, drop_first=True)
-    .to_torch(return_type="tensor", dtype=dtype)
-)
-X_test = (
-    standardize_df(X_test, means, stds, numeric_columns)
-    .to_dummies(columns=cat_column, drop_first=True)
-    .to_torch(return_type="tensor", dtype=dtype)
-)
-X_holdout = (
-    standardize_df(X_holdout, means, stds, numeric_columns)
-    .to_dummies(columns=cat_column, drop_first=True)
-    .to_torch(return_type="tensor", dtype=dtype)
-)
-
-y_train_full = y[splits["train_full"]].to_torch(return_type="tensor", dtype=dtype)
-mean = torch.mean(y_train_full)
-std = torch.std(y_train_full)
-if args.verbose:
-    print("RESPONSE MEAN: ", mean)
-    print("RESPONSE STD: ", std)
-y_train_full = (y_train_full - mean) / std
-y_train_dedupe = y[splits["train_deduplicated"]].to_torch(return_type="tensor", dtype=dtype)
-y_train_dedupe = (y_train_dedupe - mean) / std
-y_test = y[splits["test"]].to_torch(return_type="tensor", dtype=dtype)
-y_test = (y_test - mean) / std
-y_holdout = y[splits["holdout"]].to_torch(return_type="tensor", dtype=dtype)
-y_holdout = (y_holdout - mean) / std
+(
+    df,
+    splits,
+    X_train_full,
+    X_train_dedupe,
+    X_test,
+    X_holdout,
+    y_train_full,
+    y_train_dedupe,
+    y_test,
+    y_holdout,
+    y_mean,
+    y_std
+) = preprocess_data(args)
 
 print("\nPREPARING THE MODEL ---")
 torch.manual_seed(300)
+
 SHARED_PATH = "project/models/energy"
 MODEL_A_PATH = f"{SHARED_PATH}/linreg_full.pt"
-model = nn.Linear(
-    in_features=X_train_full.shape[1],
-    out_features=1,
-)
+MODEL_B_PATH = f"{SHARED_PATH}/linreg_dedupe.pt"
+
 learning_rate = 0.02
 loss_fn = nn.MSELoss()
-optimizer = torch.optim.SGD(model.parameters(), lr=learning_rate)
-if args.verbose:
-    print("MODEL: ", model)
-    print("LOSS FUNCTION: ", loss_fn)
-    print("OPTIMIZER: ", optimizer)
+n_epochs = 3000
 
+# Baseline ---
 baseline_pred = torch.full_like(
     y_train_full,
     y_train_full.mean()
 )
-
 baseline_loss = loss_fn(baseline_pred, y_train_full)
-
 print("Baseline MSE:", baseline_loss.item())
 
-model_exists = os.path.exists(MODEL_A_PATH)
-if model_exists and not args.write:
-    print(f"Model found at <{MODEL_A_PATH}>, loading model...")
-    model.load_state_dict(torch.load(MODEL_A_PATH, weights_only=True))
-else:
-    if not model_exists:
-        print(f'Model not found at <{MODEL_A_PATH}>, training model...')
-    elif args.write:
-        print("Model overwrite selected, training model...")
-    n_epochs = 3000
-    model.train()
+# Model A: Full training data ---
+model_full = nn.Linear(X_train_full.shape[1], 1)
+optimizer = torch.optim.SGD(model_full.parameters(), lr=learning_rate)
 
+if os.path.exists(MODEL_A_PATH) and not args.write:
+    print(f"Loading model from {MODEL_A_PATH}...")
+    model_full.load_state_dict(torch.load(MODEL_A_PATH, weights_only=True))
+else:
+    print("Training full model...")
     for epoch in range(n_epochs):
-        y_pred = model(X_train_full)
+        y_pred = model_full(X_train_full)
         loss = loss_fn(y_pred, y_train_full)
 
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
 
-        if (epoch + 1) % 100 == 0:
-            print(f"Epoch {epoch + 1:3d} | Loss: {loss.item():.4f}")
+    torch.save(model_full.state_dict(), MODEL_A_PATH)
 
-    torch.save(model.state_dict(), MODEL_A_PATH)
+# Model B: Deduplicated training data ---
+model_dedupe = nn.Linear(X_train_dedupe.shape[1], 1)
+optimizer = torch.optim.SGD(model_dedupe.parameters(), lr=learning_rate)
+
+if os.path.exists(MODEL_B_PATH) and not args.write:
+    print(f"Loading model from {MODEL_B_PATH}...")
+    model_dedupe.load_state_dict(torch.load(MODEL_B_PATH, weights_only=True))
+else:
+    print("Training deduplicated model...")
+    for epoch in range(n_epochs):
+        y_pred = model_dedupe(X_train_dedupe)
+        loss = loss_fn(y_pred, y_train_dedupe)
+
+        optimizer.zero_grad()
+        loss.backward()
+        optimizer.step()
+
+    torch.save(model_dedupe.state_dict(), MODEL_B_PATH)
+
+print("\nEVALUATING POINT PREDICTIONS ---")
+
+model_full.eval()
+model_dedupe.eval()
+
+with torch.no_grad():
+    pred_full_test = model_full(X_test)
+    pred_full_holdout = model_full(X_holdout)
+
+    pred_dedupe_test = model_dedupe(X_test)
+    pred_dedupe_holdout = model_dedupe(X_holdout)
+
+print("\nRescaling standardized predictions ---")
+pred_full_test = inverse_transform(pred_full_test, y_mean=y_mean, y_std=y_std)
+pred_full_holdout = inverse_transform(pred_full_holdout, y_mean=y_mean, y_std=y_std)
+pred_dedupe_test = inverse_transform(pred_dedupe_test, y_mean=y_mean, y_std=y_std)
+pred_dedupe_holdout = inverse_transform(pred_dedupe_holdout, y_mean=y_mean, y_std=y_std)
+
+y_test_original = inverse_transform(y_test, y_mean=y_mean, y_std=y_std)
+y_holdout_original = inverse_transform(y_holdout, y_mean=y_mean, y_std=y_std)
+
+# Save predictions ---
+results = pl.concat([
+    pl.DataFrame({
+        "ID": df[splits["test"]]["ID"],
+        "Year": df[splits["test"]]["Year"],
+        "Split": ["Test"] * len(splits["test"]),
+        "Actual": y_test_original.flatten().numpy(),
+        "Full": pred_full_test.flatten().numpy(),
+        "Dedupe": pred_dedupe_test.flatten().numpy()
+    }),
+    pl.DataFrame({
+        "ID": df[splits["holdout"]]["ID"],
+        "Year": df[splits["holdout"]]["Year"],
+        "Split": ["Holdout"] * len(splits["holdout"]),
+        "Actual": y_holdout_original.flatten().numpy(),
+        "Full": pred_full_holdout.flatten().numpy(),
+        "Dedupe": pred_dedupe_holdout.flatten().numpy()
+    })
+])
+
+if args.verbose:
+    results.glimpse()
+
+predictions_path = f"project/data/energy/linreg_predictions.parquet"
+if not os.path.exists(predictions_path) or args.write:
+    results.write_parquet(predictions_path)
+    print(f"Predictions saved to {predictions_path}")
