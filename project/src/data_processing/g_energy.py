@@ -40,6 +40,7 @@ df = duckdb.sql(
     WHERE NumberofFloors > 0
     AND NumberofBuildings > 0
     AND PropertyGFABuildings < 10000000 -- Remove a single problematic outlier
+    AND EUI_WN < 300 -- Removes extreme values ruining predictions
     """
 ).pl().with_row_index()
 

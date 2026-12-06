@@ -1,11 +1,14 @@
-import torch
-import torch.nn as nn
 import polars as pl
 from helpers.argparse import get_args
-from helpers.energy_helpers import preprocess_data, inverse_transform
+from helpers.energy_helpers import preprocess_data
 import os
 import numpy as np
-
+from helpers.energy_helpers import (
+    plot_predicted_vs_observed,
+    plot_prediction_intervals,
+    plot_nominal_vs_empirical_coverage,
+    plot_uncertainty_vs_error
+)
 args = get_args()
 
 print("\nLOAD IN DATA AND PREDICTIONS ---")
@@ -90,6 +93,12 @@ metrics_df = pl.DataFrame(results).sort(
 
 print(metrics_df)
 
+metrics_path = "project/data/energy/metrics.csv"
+if not os.path.exists(metrics_path) or args.write:
+    metrics_df.write_csv(metrics_path)
+    print(f"Metrics saved to {metrics_path}")
+
+
 from statistics import NormalDist
 
 print("\nEVALUATING PREDICTION INTERVALS ---")
@@ -134,3 +143,23 @@ interval_df = pl.DataFrame(interval_results).sort(
 )
 
 print(interval_df)
+interval_path = "project/data/energy/intervals.csv"
+if not os.path.exists(interval_path) or args.write:
+    interval_df.write_csv(interval_path)
+    print(f"Intervals saved to {interval_path}")
+
+
+print("\nPLOTTING RESULTS ---")
+
+image_path = "project/images/energy"
+
+prediction_data = {
+    "Linear Regression": linreg_preds,
+    "Point NN": nn_point_preds,
+    "Probabilistic NN": nn_prob_preds
+}
+
+plot_predicted_vs_observed(prediction_data, image_path)
+plot_prediction_intervals(nn_prob_preds, y_mean, y_std, image_path)
+plot_nominal_vs_empirical_coverage(interval_df, image_path)
+plot_uncertainty_vs_error(nn_prob_preds, image_path)
