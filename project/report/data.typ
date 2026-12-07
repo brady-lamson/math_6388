@@ -2,6 +2,10 @@
 
 == Regression
 
+The raw dataset contains 38309 rows, 46 columns and 3780 distinct buildings, with one row per building per year. This data has records from 2015 to 2025. The response, `EUI_WN`, is a float which represents the weather normalized electrical intensity per square foot. The raw csv has every single column saved as a string, making it difficult to provide a simple breakdown of column types without preprocessing the data. These columns provide information on location, building type, square footage, number of floors and various electrical and emission efficiency metrics. The dataset used for the project is a heavily simplified version of the raw data, only pulling from a small number of the original columns. 
+
+The response of the raw data is extremely unbalanced, ranging from 0.01 all the way up to 44,198. It has a mean of 57 and a standard deviation of 365. The third quartile is only 57. It would be extremely generous to describe this data as log-normal. Of the 38,309 rows, only 296 of them even have a response with a value higher than 300. Due to this, this project will instead focus only on those properties with less than 300 `EUI_WN`. Trying to model the higher value properties is outside the scope of this project. This threshold was decided arbitrarily through manual examination of the source data. 
+
 == Classification
 
 This dataset contains 8124 mushrooms with one row per mushroom. The response is a boolean representing whether a mushroom is edible or not. There are 22 other variables in the dataset, all of which are categorical. These variables describe physical attributes such as gill attachments, the color of various parts of the mushroom, and other variables such as the environment the mushroom is found in. Due to the large number of categorical variables, any exploratory analysis in this report must be heavily truncated, any cited plots can be found in the appendix.

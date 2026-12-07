@@ -1,5 +1,31 @@
 = Appendix
 
+== Energy
+
+#figure(
+  image("../images/energy/prediction_intervals.png"),
+  caption: "Prediction intervals of the probabilistic neural networks for 10 randomly selected IDs from the testing set."
+) <interval_coverage>
+
+#figure(
+  image("../images/energy/predicted_vs_observed.png"),
+  caption: "Predictions vs Observed for all six models"
+) <pred_vs_observed>
+
+#figure(
+  image("../images/energy/nominal_vs_empirical_coverage.png"),
+  caption: "Empirical coverage plots"
+) <empirical_coverage>
+
+#figure(
+  image("../images/energy/uncertainty_vs_error.png"),
+  caption: "Uncertainty vs error plots"
+) <uncertainty_vs_error>
+
+#include "tables/energy_holdout_results.typ"
+
+#include "tables/energy_ttests.typ"
+
 == Mushroom
 
 #figure(
