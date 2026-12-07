@@ -3,16 +3,16 @@
   fill: (x,y) =>
     if x == 0 or y == 0 {gray.lighten(65%)}
 )
-#set text(size: 11pt)
+// #set text(size: 11pt)
 #table(
   columns: 5,
   align: (left, center, center, center, center),
   table.header(
     [*Model*],
-    [*True Positive*],
-    [*True Negative*],
-    [*False Positive*],
-    [*False Negative*],
+    [*TP*],
+    [*TN*],
+    [*FP*],
+    [*FN*],
   ),
   [Logistic Regression], [500], [1044], [12], [475],
   [Neural Net (Before)], [575], [878], [178], [400],
