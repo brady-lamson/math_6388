@@ -9,8 +9,6 @@ SCRIPT 4: PREDICTION EVALUATION
 SCRIPT 5: FOCUSED INVESTIGATION TESTING
 """
 
-
-
 import os
 
 import numpy as np
