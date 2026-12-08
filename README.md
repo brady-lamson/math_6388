@@ -49,3 +49,38 @@ Run commands directly through Poetry:
 ```bash
 poetry run python <script.py>
 ```
+
+## Running the Project Scripts
+
+### 1. Setup
+
+From the repository root, install dependencies:
+
+```bash
+poetry install
+```
+
+### 2. Source Data
+
+Both raw datasets are included in the repository, so no separate downloads are necessary.
+
+- **Energy:** `project/data/energy/b_seattle_energy_benchmark.csv` ([Original source](https://catalog.data.gov/dataset/building-energy-benchmarking-data-2015-present))
+- **Mushroom:** `project/data/mushroom/b_agaricus-lepiota.data` ([Original source](https://archive.ics.uci.edu/dataset/73/mushroom))
+
+### 3. Run Scripts
+
+Run the scripts from the repository root, in the following order:
+
+```bash
+# Energy regression
+poetry run python project/src/01_energy_data_processing.py -w
+poetry run python project/src/02_energy_modeling.py -w
+
+# Mushroom classification
+poetry run python project/src/03_mushroom_data_processing.py -w
+poetry run python project/src/04_mushroom_modeling.py -w
+```
+
+The `-w` flag enables writing processed data, predictions, and model weights. It also triggers model training rather than loading existing weights.
+
+All generated files are saved under `project/data/` and `project/models/`.
