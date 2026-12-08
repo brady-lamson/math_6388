@@ -1,3 +1,10 @@
+"""
+SCRIPT CONTAINING VARIOUS MODELS SHAMELESSLY STOLEN FROM THE LECTURE NOTEBOOKS
+ALSO CONTAINS SOME OTHER HELPERS SUCH AS EVALUATION THAT I CALL MULTIPLE TIMES
+"""
+
+
+
 import torch.nn as nn
 import torch
 from sklearn.metrics import precision_score, recall_score, f1_score, log_loss, confusion_matrix
