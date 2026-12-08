@@ -1,9 +1,10 @@
 import polars as pl
 import json
+import numpy as np
 from helpers.argparse import get_args
+from helpers.modeling import three_way_indices
 
 args = get_args()
-
 write = args.write or input("Write data? (y/n): ").lower() == "y"
 verbose = args.verbose or input("Verbose output? (y/n): ").lower() == "y"
 
@@ -61,7 +62,6 @@ else:
 
 
 print("\nSCRIPT 2 --- PROCESSING SILVER DATA - CREATING GOLD DATA ---")
-data_directory = "project/data/mushroom"
 filename = "mushroom.parquet"
 df = pl.read_parquet(f"{data_directory}/s_{filename}")
 
@@ -141,15 +141,20 @@ else:
 
 
 print("\nSCRIPT 3 --- PROCESSING GOLD DATA - CREATING DATA SPLITS ---")
-import polars as pl
-from helpers.tests import  compare_split_column_values
-from helpers.argparse import get_args
-from helpers.modeling import three_way_indices
-import numpy as np
 
-args = get_args()
+# Helper for comparing split values
+def compare_split_column_values(train, test, column_name):
+    print("RUNNING compare_split_column_values")
+    train_set = set(train[column_name])
+    test_set = set(test[column_name])
+    result = train_set == test_set
+    if not result:
+        print(f"FAILED - train_set <{train_set}> != test_set <{test_set}>")
+    else:
+        print("PASSED")
 
-data_directory = "project/data/mushroom"
+    return result
+
 df = pl.read_parquet(f"{data_directory}/g_mushroom.parquet")
 
 X = df.drop("poisonous")
