@@ -1,5 +1,7 @@
 # MATH 6388 - Statistical & Machine Learning
 
+[Repository Link](https://github.com/brady-lamson/math_6388)
+
 ## Overview
 
 This repository contains coursework and the final project for MATH 6388 (Statistical & Machine Learning), Fall 2026.
@@ -66,6 +68,8 @@ Both raw datasets are included in the repository, so no separate downloads are n
 
 - **Energy:** `project/data/energy/b_seattle_energy_benchmark.csv` ([Original source](https://catalog.data.gov/dataset/building-energy-benchmarking-data-2015-present))
 - **Mushroom:** `project/data/mushroom/b_agaricus-lepiota.data` ([Original source](https://archive.ics.uci.edu/dataset/73/mushroom))
+
+If downloads are required, please put the raw data in `projects/data` in the format specified in this README. File names may need to be renamed to align with the project structure. 
 
 ### 3. Run Scripts
 
